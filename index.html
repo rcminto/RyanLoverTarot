@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ryan's Love Tarot 🔮</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700&family=Noto+Sans+SC:wght@300;400;500;700&display=swap');
+
+    body {
+      font-family: 'Noto Sans SC', sans-serif;
+      background: linear-gradient(135deg, #1a0533 0%, #2d1b4e 30%, #1a0533 60%, #0d0221 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .cinzel { font-family: 'Cinzel Decorative', serif; }
+
+    /* 星星背景 */
+    .stars {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .star {
+      position: absolute;
+      width: 2px; height: 2px;
+      background: white;
+      border-radius: 50%;
+      animation: twinkle var(--duration) ease-in-out infinite;
+    }
+    @keyframes twinkle {
+      0%, 100% { opacity: 0.2; }
+      50% { opacity: 1; }
+    }
+
+    /* 卡牌翻转动画 */
+    .card-container {
+      perspective: 1000px;
+      width: 180px;
+      height: 300px;
+    }
+    .card-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      transition: transform 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-style: preserve-3d;
+    }
+    .card-inner.flipped {
+      transform: rotateY(180deg);
+    }
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      backface-visibility: hidden;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 发光效果 */
+    .glow-purple {
+      box-shadow: 0 0 30px rgba(147, 51, 234, 0.4), 0 0 60px rgba(147, 51, 234, 0.2);
+    }
+    .glow-pink {
+      box-shadow: 0 0 30px rgba(236, 72, 153, 0.4), 0 0 60px rgba(236, 72, 153, 0.2);
+    }
+
+    /* 抽牌悬浮动画 */
+    .float-animation {
+      animation: float 3s ease-in-out infinite;
+    }
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-15px); }
+    }
+
+    /* 淡入动画 */
+    .fade-in {
+      animation: fadeIn 0.8s ease-out forwards;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* 占卜按钮脉冲 */
+    .pulse-glow {
+      animation: pulseGlow 2s ease-in-out infinite;
+    }
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 20px rgba(236, 72, 153, 0.4); }
+      50% { box-shadow: 0 0 40px rgba(236, 72, 153, 0.7), 0 0 80px rgba(147, 51, 234, 0.3); }
+    }
+
+    /* 卡牌背面花纹 */
+    .card-pattern {
+      background: 
+        repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(251,191,36,0.05) 10px, rgba(251,191,36,0.05) 20px),
+        repeating-linear-gradient(-45deg, transparent, transparent 10px, rgba(251,191,36,0.05) 10px, rgba(251,191,36,0.05) 20px),
+        linear-gradient(135deg, #2d1b4e, #4c1d95, #2d1b4e);
+    }
+
+    /* 牌面装饰边框 */
+    .card-border {
+      border: 3px solid rgba(251, 191, 36, 0.6);
+      position: relative;
+    }
+    .card-border::before {
+      content: '';
+      position: absolute;
+      inset: 4px;
+      border: 1px solid rgba(251, 191, 36, 0.3);
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    /* 运势条 */
+    .fortune-bar {
+      height: 8px;
+      border-radius: 4px;
+      background: rgba(255,255,255,0.1);
+      overflow: hidden;
+    }
+    .fortune-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 1.5s ease-out;
+    }
+
+    /* 塔罗牌图片 */
+    .tarot-image {
+      width: 100%;
+      height: auto;
+      object-fit: contain;
+      border-radius: 8px;
+    }
+
+    /* 滚动条美化 */
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(147, 51, 234, 0.3); border-radius: 2px; }
+  </style>
+</head>
+<body class="text-white">
+
+  <!-- 星星背景 -->
+  <div class="stars" id="stars"></div>
+
+  <!-- ========== 首页 ========== -->
+  <div id="startPage" class="min-h-screen flex flex-col items-center justify-center p-6 relative z-10">
+    <div class="text-center max-w-md">
+      <!-- 标题 -->
+      <div class="mb-2">
+        <span class="text-5xl">🔮</span>
+      </div>
+      <h1 class="cinzel text-4xl md:text-5xl font-bold mb-3 bg-gradient-to-r from-amber-300 via-pink-400 to-purple-400 bg-clip-text text-transparent">
+        Love Tarot
+      </h1>
+      <p class="text-rose-200/80 text-lg mb-1">Ryan's Daily Romance Oracle</p>
+      <p class="text-amber-200/40 text-sm mb-10">今日恋爱运势，由塔罗为你揭晓</p>
+
+      <!-- 装饰牌堆 -->
+      <div class="relative w-44 h-64 mx-auto mb-10 float-animation">
+        <div class="absolute inset-0 card-pattern rounded-2xl glow-purple card-border transform rotate-[-8deg] translate-x-2"></div>
+        <div class="absolute inset-0 card-pattern rounded-2xl glow-purple card-border transform rotate-[-3deg] translate-x-4"></div>
+        <div class="absolute inset-0 card-pattern rounded-2xl glow-purple card-border transform translate-x-6">
+          <div class="absolute inset-0 flex items-center justify-center">
+            <div class="text-center">
+              <i class="fas fa-heart text-pink-400/60 text-4xl mb-2"></i>
+              <p class="cinzel text-amber-300/80 text-sm">TAROT</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 抽牌按钮 -->
+      <button onclick="startReading()" 
+        class="px-10 py-4 bg-gradient-to-r from-purple-600 via-pink-500 to-purple-600 rounded-full text-lg font-bold tracking-wider pulse-glow hover:scale-105 transition-transform duration-300 border border-pink-400/30">
+        <i class="fas fa-hand-sparkles mr-2"></i> 抽取今日塔罗
+      </button>
+
+      <p class="text-amber-200/30 text-xs mt-6">✨ 每日一牌，窥见恋爱的秘密 ✨</p>
+    </div>
+  </div>
+
+  <!-- ========== 抽牌页 ========== -->
+  <div id="drawPage" class="min-h-screen flex flex-col items-center justify-center p-6 relative z-10 hidden">
+    <div class="text-center max-w-md">
+      <h2 class="cinzel text-2xl font-bold text-amber-300 mb-2">闭上眼睛，感受牌的能量...</h2>
+      <p class="text-rose-200/50 text-sm mb-8">点击牌堆中的任意一张牌</p>
+
+      <!-- 可选牌面 -->
+      <div class="grid grid-cols-3 gap-4 mb-8" id="cardSpread">
+        <!-- 动态生成 -->
+      </div>
+
+      <p class="text-amber-200/30 text-xs">
+        <i class="fas fa-moon mr-1"></i> 跟随你的直觉选择一张
+      </p>
+    </div>
+  </div>
+
+  <!-- ========== 结果页 ========== -->
+  <div id="resultPage" class="min-h-screen p-6 relative z-10 hidden">
+    <div class="max-w-md mx-auto pt-8 pb-12">
+      <!-- 卡牌展示（缩小，不挡文字） -->
+      <div class="flex justify-center mb-6">
+        <div class="card-container" id="resultCard">
+          <div class="card-inner" id="cardInner">
+            <!-- 卡牌正面（背面朝上） -->
+            <div class="card-front card-pattern card-border flex items-center justify-center glow-purple">
+              <div class="text-center">
+                <i class="fas fa-star-of-david text-amber-300/40 text-4xl mb-3"></i>
+                <p class="cinzel text-amber-300/60 text-sm">LOVE TAROT</p>
+              </div>
+            </div>
+            <!-- 卡牌背面（实际是翻过来的牌面） -->
+            <div class="card-back card-border overflow-hidden" id="cardFace" style="background: #1a0533;">
+              <!-- 动态填充韦特塔罗牌面 -->
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 运势信息 -->
+      <div id="fortuneInfo" class="opacity-0 transition-opacity duration-700">
+        <!-- 卡牌名称 -->
+        <div class="text-center mb-4">
+          <p class="text-amber-200/50 text-sm mb-1">你抽到了</p>
+          <h2 id="cardName" class="cinzel text-2xl font-bold text-amber-300 mb-1"></h2>
+          <p id="cardNameEn" class="text-rose-200/50 text-sm"></p>
+        </div>
+
+        <!-- 正逆位 -->
+        <div class="text-center mb-5">
+          <span id="cardPosition" class="inline-block px-4 py-1 rounded-full text-sm font-bold"></span>
+        </div>
+
+        <!-- 恋爱运势 -->
+        <div class="bg-white/5 rounded-2xl p-5 mb-4 border border-pink-500/20 backdrop-blur-sm">
+          <h3 class="text-pink-400 font-bold mb-3"><i class="fas fa-heart mr-2"></i>恋爱运势</h3>
+          <p id="loveFortune" class="text-gray-200 text-sm leading-relaxed"></p>
+        </div>
+
+        <!-- 运势指数 -->
+        <div class="bg-white/5 rounded-2xl p-5 mb-4 border border-amber-500/20 backdrop-blur-sm">
+          <h3 class="text-amber-400 font-bold mb-3"><i class="fas fa-chart-line mr-2"></i>运势指数</h3>
+          <div class="space-y-3" id="fortuneBars">
+            <!-- 动态生成 -->
+          </div>
+        </div>
+
+        <!-- 今日建议 -->
+        <div class="bg-white/5 rounded-2xl p-5 mb-4 border border-emerald-500/20 backdrop-blur-sm">
+          <h3 class="text-emerald-400 font-bold mb-3"><i class="fas fa-lightbulb mr-2"></i>今日建议</h3>
+          <p id="todayAdvice" class="text-gray-200 text-sm leading-relaxed"></p>
+        </div>
+
+        <!-- 幸运元素 -->
+        <div class="flex justify-center gap-3 mb-4" id="luckyItems">
+          <!-- 动态生成 -->
+        </div>
+
+        <!-- 今日统计 -->
+        <div class="text-center mb-6 bg-white/5 rounded-2xl p-4 border border-violet-500/20 backdrop-blur-sm" id="todayStatsSection" style="display:none;">
+          <p class="text-amber-300/80 text-sm" id="todayStatsText"></p>
+        </div>
+
+        <!-- 操作按钮 -->
+        <div class="space-y-3">
+          <button onclick="shareFortune()" 
+            class="w-full py-3 bg-gradient-to-r from-purple-600 to-pink-500 rounded-xl font-bold hover:opacity-90 transition-opacity border border-pink-400/20">
+            <i class="fas fa-share-alt mr-2"></i> 分享给Ryan
+          </button>
+          <button onclick="restartReading()" 
+            class="w-full py-3 bg-white/5 rounded-xl font-bold hover:bg-white/10 transition-colors border border-amber-500/20 text-amber-200">
+            <i class="fas fa-redo mr-2"></i> 再占一次
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== 韦特塔罗图片URL ====================
+    // 公共版权图片来源：sacred-texts.com
+    const TAROT_IMAGE_BASE = 'https://www.sacred-texts.com/tarot/pkt/img/';
+    function getTarotImageUrl(cardId) {
+      const id = String(cardId).padStart(2, '0');
+      return `${TAROT_IMAGE_BASE}ar${id}.jpg`;
+    }
+
+    // ==================== 塔罗牌数据 ====================
+    const MAJOR_ARCANA = [
+      {
+        id: 0, name: '愚者', nameEn: 'The Fool',
+        symbol: '🃏', color: 'from-yellow-400 to-amber-500',
+        upright: {
+          love: '今天的恋爱能量充满新鲜感！可能会遇到一个让你心动的新面孔，或者和伴侣之间产生意想不到的火花。勇敢地迈出第一步吧，不要害怕未知——恋爱本就是一场冒险。',
+          advice: '今天大胆一点！主动发条消息，或者尝试一个新的约会方式。不要想太多，跟着感觉走。',
+          scores: { charm: 80, courage: 95, romance: 70, luck: 85 }
+        },
+        reversed: {
+          love: '小心冲动行事！今天可能会因为一时的热情做出让自己后悔的决定。不要急于表白或做重大承诺，先冷静想想对方是否真的适合你。',
+          advice: '慢下来，深呼吸。今天不适合做重大决定，先观察和感受，给自己一点时间。',
+          scores: { charm: 50, courage: 40, romance: 45, luck: 35 }
+        },
+        lucky: { color: '明黄色', number: 0, item: '一张空白卡片' }
+      },
+      {
+        id: 1, name: '魔术师', nameEn: 'The Magician',
+        symbol: '🎩', color: 'from-red-400 to-purple-500',
+        upright: {
+          love: '今天的你魅力值拉满！你拥有吸引他人的所有元素——智慧、口才和自信。无论单身还是有伴，都是展现自我的好时机。你想让谁注意到你，今天机会很大。',
+          advice: '主动出击！你的能量今天特别强，想说什么就说，想做什么就做，成功率很高。',
+          scores: { charm: 95, courage: 85, romance: 80, luck: 90 }
+        },
+        reversed: {
+          love: '今天的你可能在假装一种不属于自己的感觉。小心甜言蜜语的诱惑，对方可能并没有你想象中那么真诚。保持清醒的头脑。',
+          advice: '别被表象迷惑。今天听到的话要打个折扣，用行动而非言语来判断一个人。',
+          scores: { charm: 55, courage: 50, romance: 40, luck: 45 }
+        },
+        lucky: { color: '正红色', number: 1, item: '一根红色丝带' }
+      },
+      {
+        id: 2, name: '女祭司', nameEn: 'The High Priestess',
+        symbol: '🌙', color: 'from-blue-400 to-indigo-600',
+        upright: {
+          love: '你的直觉今天格外敏锐。心中那个模糊的感觉可能是对的——某人对你有好感，或者这段关系比你以为的更深。安静地感受，答案就在你心里。',
+          advice: '相信你的第六感。今天不需要做太多，静静感受就好。如果心里有一个声音在说话，听它的。',
+          scores: { charm: 70, courage: 60, romance: 85, luck: 80 }
+        },
+        reversed: {
+          love: '你可能忽略了内心的声音。明明感觉到了什么，却选择逃避或否认。今天适合独处和反思，搞清楚自己到底想要什么样的感情。',
+          advice: '停止逃避。找个安静的时间，写下你对感情的真实想法，不要自欺欺人。',
+          scores: { charm: 45, courage: 35, romance: 55, luck: 40 }
+        },
+        lucky: { color: '银蓝色', number: 2, item: '一弯银月' }
+      },
+      {
+        id: 3, name: '女皇', nameEn: 'The Empress',
+        symbol: '👑', color: 'from-green-400 to-emerald-500',
+        upright: {
+          love: '满满的恋爱氛围！今天是被爱包围的一天，无论单身还是有伴，都能感受到温暖和甜蜜。对方可能会给你一个惊喜，或者你会收到甜蜜的消息。',
+          advice: '享受今天的爱意！对身边的人表达你的感情，一个小小的关心可能带来意想不到的甜蜜回报。',
+          scores: { charm: 90, courage: 75, romance: 95, luck: 90 }
+        },
+        reversed: {
+          love: '可能在感情中过度付出了。你一直在迁就对方，却忘了照顾自己的感受。今天需要停下来，想想这段关系是否平衡。',
+          advice: '先爱自己，再爱别人。今天做一件让自己开心的事，不必事事围着别人转。',
+          scores: { charm: 50, courage: 40, romance: 60, luck: 45 }
+        },
+        lucky: { color: '翡翠绿', number: 3, item: '一朵小花' }
+      },
+      {
+        id: 4, name: '皇帝', nameEn: 'The Emperor',
+        symbol: '🏰', color: 'from-orange-400 to-red-500',
+        upright: {
+          love: '今天的你气场强大，对方可能会被你的果断和自信吸引。适合在关系中掌握主动权，提出约会或做决定。但记得温柔一点，霸道和魅力只有一线之隔。',
+          advice: '大胆做决定！今天你说"我们去这吃"比"随便你"更有魅力。但要尊重对方的感受。',
+          scores: { charm: 80, courage: 90, romance: 60, luck: 75 }
+        },
+        reversed: {
+          love: '今天可能太强势了，让对方感到压力。恋爱不是战场，不需要事事争个输赢。学会放手和倾听，反而更有吸引力。',
+          advice: '收起控制欲。今天试着说"你决定吧"，把选择权交给对方，你会发现不一样的温柔。',
+          scores: { charm: 40, courage: 60, romance: 35, luck: 40 }
+        },
+        lucky: { color: '暗红色', number: 4, item: '一枚硬币' }
+      },
+      {
+        id: 5, name: '教皇', nameEn: 'The Hierophant',
+        symbol: '⛪', color: 'from-amber-400 to-yellow-500',
+        upright: {
+          love: '今天的恋爱运势偏向稳定和传统。可能会收到长辈的关心或介绍，或者和伴侣之间进入更深层的理解和承诺阶段。认真对待感情，会有好的回报。',
+          advice: '认真一点没坏处。今天适合正式一点的约会，穿得体一点，说话真诚一点，会加分很多。',
+          scores: { charm: 65, courage: 55, romance: 75, luck: 80 }
+        },
+        reversed: {
+          love: '可能在感情中受到了太多"应该这样做"的压力。别人的标准不一定适合你的感情。今天需要听从内心，而不是社会的条条框框。',
+          advice: '做自己就好。不必按照别人的期待来谈恋爱，找到属于你自己的方式。',
+          scores: { charm: 55, courage: 45, romance: 50, luck: 50 }
+        },
+        lucky: { color: '金色', number: 5, item: '一把钥匙' }
+      },
+      {
+        id: 6, name: '恋人', nameEn: 'The Lovers',
+        symbol: '💕', color: 'from-pink-400 to-rose-500',
+        upright: {
+          love: '今天的恋爱运势爆表！这是塔罗牌中最代表爱情的牌——不管单身还是有伴，都暗示着深刻的情感连接。可能会遇到灵魂伴侣般的共鸣，或和伴侣产生更深层的理解。',
+          advice: '今天大胆去爱！想表白就表白，想拥抱就拥抱。这样的好运势不常有，抓住它。',
+          scores: { charm: 95, courage: 80, romance: 100, luck: 95 }
+        },
+        reversed: {
+          love: '今天的感情可能面临选择和犹豫。你可能同时对两个人有好感，或者在一段关系中不确定自己的心意。不要急于做决定，给自己时间理清思路。',
+          advice: '不要同时脚踏两条船。今天需要做出选择，摇摆不定只会让所有人受伤。',
+          scores: { charm: 50, courage: 30, romance: 55, luck: 40 }
+        },
+        lucky: { color: '粉红色', number: 6, item: '一颗心形石头' }
+      },
+      {
+        id: 7, name: '战车', nameEn: 'The Chariot',
+        symbol: '⚡', color: 'from-cyan-400 to-blue-500',
+        upright: {
+          love: '冲冲冲！今天的恋爱能量是行动派。如果你一直在犹豫要不要追某个人，今天就是最好的时机。你的决心和勇气会让对方刮目相看。',
+          advice: '不要犹豫！想约就约，想说就说。今天的行动力就是你的超能力，被动等待只会错失良机。',
+          scores: { charm: 80, courage: 95, romance: 70, luck: 85 }
+        },
+        reversed: {
+          love: '今天的你可能在感情中横冲直撞，却没有方向感。盲目追求反而让对方退缩。先想清楚自己要什么，再行动不迟。',
+          advice: '停下来想清楚方向。今天不适合冲动行事，先理清思路再出发。',
+          scores: { charm: 45, courage: 60, romance: 35, luck: 40 }
+        },
+        lucky: { color: '天蓝色', number: 7, item: '一枚指南针' }
+      },
+      {
+        id: 8, name: '力量', nameEn: 'Strength',
+        symbol: '🦁', color: 'from-amber-300 to-orange-400',
+        upright: {
+          love: '真正的力量不是强势，而是温柔。今天你在感情中展现出的耐心和包容，反而比强硬更有吸引力。对方会被你的温柔力量打动，觉得和你在一起很有安全感。',
+          advice: '温柔但有力量。今天不需要大声说爱，一个安静的陪伴、一个温暖的眼神，比千言万语更有力量。',
+          scores: { charm: 85, courage: 70, romance: 90, luck: 85 }
+        },
+        reversed: {
+          love: '今天可能在感情中感到不自信或脆弱。你怀疑自己不够好，或者害怕被拒绝。但真正的勇气不是不害怕，而是害怕了依然前行。',
+          advice: '自信一点！你有你的闪光点，不需要完美才值得被爱。今天对自己好一点。',
+          scores: { charm: 45, courage: 35, romance: 50, luck: 45 }
+        },
+        lucky: { color: '暖橙色', number: 8, item: '一条手链' }
+      },
+      {
+        id: 9, name: '隐者', nameEn: 'The Hermit',
+        symbol: '🏔️', color: 'from-gray-400 to-slate-500',
+        upright: {
+          love: '今天适合独处和思考。不是每天都需要热闹的恋爱，有时候安静地和自己相处，反而能看清感情的方向。你的内心已经知道答案了。',
+          advice: '给自己一些空间。今天不必勉强社交或约会，读一本书、听一首歌，享受独处的时光。',
+          scores: { charm: 40, courage: 50, romance: 55, luck: 60 }
+        },
+        reversed: {
+          love: '你可能把自己封闭太久了。害怕受伤而拒绝接触新的人，这不是保护，是自我囚禁。今天试着迈出一小步，哪怕只是回一条消息。',
+          advice: '走出来吧！你的世界不该只有自己。今天主动联系一个朋友，慢慢打开心门。',
+          scores: { charm: 35, courage: 30, romance: 30, luck: 35 }
+        },
+        lucky: { color: '灰蓝色', number: 9, item: '一盏灯' }
+      },
+      {
+        id: 10, name: '命运之轮', nameEn: 'Wheel of Fortune',
+        symbol: '🎡', color: 'from-violet-400 to-purple-500',
+        upright: {
+          love: '转机来了！今天的恋爱运势就像命运之轮一样，可能突然出现意想不到的好消息。有人向你示好、旧人重新出现、或者你和某人之间突然有了化学反应。',
+          advice: '保持开放心态！今天可能发生任何事，不要抗拒惊喜，命运正在对你微笑。',
+          scores: { charm: 80, courage: 70, romance: 85, luck: 95 }
+        },
+        reversed: {
+          love: '今天的感情可能有些起伏，计划赶不上变化。和对方的沟通可能出现小误会，或者事情不如预期。别慌，这只是暂时的低谷。',
+          advice: '顺其自然。今天发生的事不一定代表最终结果，别急着下结论，过几天可能就反转了。',
+          scores: { charm: 50, courage: 45, romance: 40, luck: 35 }
+        },
+        lucky: { color: '紫罗兰色', number: 10, item: '一个转盘' }
+      },
+      {
+        id: 11, name: '正义', nameEn: 'Justice',
+        symbol: '⚖️', color: 'from-teal-400 to-cyan-500',
+        upright: {
+          love: '公平和真诚是今天的关键词。你之前在感情中的付出，今天可能会得到公正的回应。如果你一直在纠结某段关系是否值得，今天的判断力特别准。',
+          advice: '诚实面对自己的感受。不要因为寂寞而将就，也不要因为习惯而不放手。该来的会来，该走的会走。',
+          scores: { charm: 65, courage: 70, romance: 70, luck: 80 }
+        },
+        reversed: {
+          love: '今天可能在感情中感到不公平。你付出了很多却得不到回报，或者对方没有认真对待你的感情。是时候重新评估这段关系了。',
+          advice: '别再委屈自己。你的感受是合理的，不要为了讨好别人而忽略自己的价值。',
+          scores: { charm: 40, courage: 45, romance: 35, luck: 40 }
+        },
+        lucky: { color: '青色', number: 11, item: '一枚天平' }
+      },
+      {
+        id: 12, name: '倒吊人', nameEn: 'The Hanged Man',
+        symbol: '🔄', color: 'from-blue-300 to-indigo-400',
+        upright: {
+          love: '换个角度看问题，你会发现不同的风景。今天在感情中可能需要等待，但这种等待不是被动，而是一种主动的选择。有时候暂停一下，反而能看到更清楚。',
+          advice: '耐心等待。今天不是行动的好时机，但也不是坏事——有些事需要时间才能看清真相。',
+          scores: { charm: 50, courage: 45, romance: 65, luck: 60 }
+        },
+        reversed: {
+          love: '你可能在一段没有结果的感情中浪费了太多时间。不愿放手不是因为爱，而是因为不甘心。今天需要做出改变，虽然会很痛，但长痛不如短痛。',
+          advice: '该放手就放手。不要因为沉没成本而继续坚持，你的未来值得更好的。',
+          scores: { charm: 35, courage: 30, romance: 30, luck: 30 }
+        },
+        lucky: { color: '水蓝色', number: 12, item: '一个沙漏' }
+      },
+      {
+        id: 13, name: '死神', nameEn: 'Death',
+        symbol: '🦋', color: 'from-gray-600 to-black',
+        upright: {
+          love: '别怕！死神牌不是坏事，它代表结束和新生。今天可能需要告别一段不再适合你的感情，但只有放下旧的，才能迎接新的。蜕变之后的你，会更加迷人。',
+          advice: '勇敢告别。不管是一段关系、一种模式还是一个执念，放下它，新的美好正在路上。',
+          scores: { charm: 60, courage: 70, romance: 55, luck: 65 }
+        },
+        reversed: {
+          love: '你正在抗拒一个必要的改变。明明知道这段感情已经不对了，却还是舍不得放手。但拖延只会让痛苦延续，不如坦然面对。',
+          advice: '停止逃避改变。今天做一个你一直在推迟的决定，你会发现没有想象中那么可怕。',
+          scores: { charm: 35, courage: 25, romance: 30, luck: 30 }
+        },
+        lucky: { color: '深灰色', number: 13, item: '一片落叶' }
+      },
+      {
+        id: 14, name: '节制', nameEn: 'Temperance',
+        symbol: '🏺', color: 'from-sky-400 to-blue-300',
+        upright: {
+          love: '平衡和谐是今天的主题。和伴侣之间可能找到了一种舒服的相处方式，既不过分热烈也不冷淡，恰到好处的甜蜜。单身的人可能会遇到一个性格温和的人。',
+          advice: '保持节奏。今天不需要做什么惊天动地的事，平平淡淡才是真。和对方安安静静待在一起就很美好。',
+          scores: { charm: 70, courage: 60, romance: 80, luck: 80 }
+        },
+        reversed: {
+          love: '今天可能在感情中失去了平衡。要么太热情让对方喘不过气，要么太冷淡让对方觉得你不在乎。找到中间点很重要。',
+          advice: '调整节奏。太急了慢一点，太冷了热一点。感情需要温度适中才能长久。',
+          scores: { charm: 45, courage: 40, romance: 45, luck: 45 }
+        },
+        lucky: { color: '天青色', number: 14, item: '一杯温水' }
+      },
+      {
+        id: 15, name: '恶魔', nameEn: 'The Devil',
+        symbol: '🔗', color: 'from-purple-700 to-red-800',
+        upright: {
+          love: '小心！今天可能被欲望或执念蒙蔽了双眼。你可能在一段不健康的关系中无法自拔，或者被外貌和表面条件吸引而忽略了内在。分清楚是爱还是欲望。',
+          advice: '保持清醒。今天做的决定要过一遍脑子，不要被一时的冲动支配。问自己：这是爱还是上瘾？',
+          scores: { charm: 70, courage: 55, romance: 45, luck: 40 }
+        },
+        reversed: {
+          love: '好消息！你可能正在从一段不健康的关系中走出来，或者终于看清了某人的真面目。虽然过程痛苦，但自由的感觉真好。',
+          advice: '继续挣脱！你已经迈出了最难的第一步，不要回头看。自由比任何关系都珍贵。',
+          scores: { charm: 60, courage: 70, romance: 50, luck: 60 }
+        },
+        lucky: { color: '暗紫色', number: 15, item: '一条断了的链子' }
+      },
+      {
+        id: 16, name: '塔', nameEn: 'The Tower',
+        symbol: '⚡', color: 'from-red-500 to-orange-600',
+        upright: {
+          love: '今天可能会经历感情上的震荡。突如其来的真相、意外的事件可能让你措手不及。虽然痛苦，但这座"塔"迟早要倒的——真相总比谎言好。',
+          advice: '深呼吸。今天发生的事虽然震动很大，但摧毁的是不真实的东西。稳住自己，真相反而让你更自由。',
+          scores: { charm: 30, courage: 40, romance: 25, luck: 25 }
+        },
+        reversed: {
+          love: '你可能正在逃避一个即将爆发的感情问题。压抑不会让它消失，只是推迟了爆发的时间。今天勇敢面对，把话说开，比捂着强。',
+          advice: '不要拖延。今天需要面对的问题就今天解决，拖得越久伤害越大。',
+          scores: { charm: 35, courage: 30, romance: 30, luck: 30 }
+        },
+        lucky: { color: '深红色', number: 16, item: '一块碎石' }
+      },
+      {
+        id: 17, name: '星星', nameEn: 'The Star',
+        symbol: '⭐', color: 'from-yellow-300 to-blue-400',
+        upright: {
+          love: '希望来了！今天的恋爱运势充满了光明和温暖。不管之前经历了什么，从今天开始一切都在往好的方向走。你会感受到被爱、被珍惜、被期待。',
+          advice: '相信美好的事情正在发生！今天适合许愿、表白、或者开始一段新的关系。宇宙站在你这边。',
+          scores: { charm: 90, courage: 80, romance: 95, luck: 95 }
+        },
+        reversed: {
+          love: '你可能对感情失去了信心，觉得美好的事不会发生在自己身上。但失望只是暂时的，星星不会永远被乌云遮住。',
+          advice: '不要放弃希望。今天的失落不代表明天也会这样，给自己一个机会去相信。',
+          scores: { charm: 45, courage: 40, romance: 50, luck: 45 }
+        },
+        lucky: { color: '星光蓝', number: 17, item: '一颗星星' }
+      },
+      {
+        id: 18, name: '月亮', nameEn: 'The Moon',
+        symbol: '🌕', color: 'from-indigo-400 to-purple-600',
+        upright: {
+          love: '今天的感情有些朦胧和不确定。你可能对某人心生暧昧，但分不清是真心还是幻觉。对方的信号可能模棱两可，让你胡思乱想。',
+          advice: '不要过度解读。今天的感受可能不太准确，等明天再判断。如果不确定，就直接问。',
+          scores: { charm: 60, courage: 45, romance: 70, luck: 50 }
+        },
+        reversed: {
+          love: '迷雾正在散去！之前让你困惑的感情问题，今天可能会变得清晰。你终于看清了对方的真实想法，也看清了自己的心意。',
+          advice: '真相大白。今天适合做决定，因为你终于有足够的信息来判断了。',
+          scores: { charm: 60, courage: 65, romance: 65, luck: 65 }
+        },
+        lucky: { color: '月光紫', number: 18, item: '一面镜子' }
+      },
+      {
+        id: 19, name: '太阳', nameEn: 'The Sun',
+        symbol: '☀️', color: 'from-yellow-300 to-orange-400',
+        upright: {
+          love: '超级好运！太阳牌是塔罗中最积极的牌之一——今天的恋爱运势简直在发光！快乐、热情、真诚，无论做什么都会成功。你和对方之间充满了温暖和欢笑。',
+          advice: '尽情享受今天！这是属于你的日子，大胆表达爱，大胆追求幸福。阳光照耀着你，没有什么是做不到的。',
+          scores: { charm: 100, courage: 90, romance: 100, luck: 100 }
+        },
+        reversed: {
+          love: '阳光暂时被云遮住了，但太阳还在那里。今天的感情可能有些小阴霾，但本质上是好的。不要因为一点小波折就失去信心。',
+          advice: '保持乐观。今天的不顺只是暂时的，阳光就在云层后面，再等等就会出来。',
+          scores: { charm: 60, courage: 55, romance: 65, luck: 60 }
+        },
+        lucky: { color: '金色', number: 19, item: '一朵向日葵' }
+      },
+      {
+        id: 20, name: '审判', nameEn: 'Judgement',
+        symbol: '📯', color: 'from-amber-400 to-red-400',
+        upright: {
+          love: '觉醒的时刻到了！今天可能会对感情有一个全新的认识——突然想通了之前纠结的事，或者收到一个重要的消息。过去的经历让你成长，现在你值得更好的。',
+          advice: '倾听内心的召唤。今天可能会有一个顿悟时刻，相信它，那是你内心最真实的声音。',
+          scores: { charm: 70, courage: 75, romance: 75, luck: 80 }
+        },
+        reversed: {
+          love: '你可能在逃避面对感情中的真相。不愿承认某段关系已经结束了，或者不愿接受自己的真实感受。但逃避解决不了任何问题。',
+          advice: '面对现实。今天需要诚实地审视自己的感情状态，虽然不容易，但你比想象中更坚强。',
+          scores: { charm: 40, courage: 30, romance: 35, luck: 35 }
+        },
+        lucky: { color: '琥珀色', number: 20, item: '一个号角' }
+      },
+      {
+        id: 21, name: '世界', nameEn: 'The World',
+        symbol: '🌍', color: 'from-purple-400 to-pink-400',
+        upright: {
+          love: '圆满！世界牌代表完成和圆满，今天的恋爱运势达到了巅峰。你可能在感情中找到了归属感，或者一段关系终于修成正果。一切都在最好的状态。',
+          advice: '享受此刻的圆满。你值得这份幸福，不需要焦虑未来，现在就是最好的时刻。',
+          scores: { charm: 95, courage: 85, romance: 100, luck: 100 }
+        },
+        reversed: {
+          love: '似乎还差一点点才能到达圆满。你离理想中的感情状态很近了，但还有一些未完成的事需要处理。别急，最后一步总会到的。',
+          advice: '不要着急。你已经走了很远，剩下的路只是时间问题。享受过程，终点就在眼前。',
+          scores: { charm: 65, courage: 60, romance: 65, luck: 70 }
+        },
+        lucky: { color: '彩虹色', number: 21, item: '一个地球仪' }
+      }
+    ];
+
+    // ==================== 运势指数标签 ====================
+    const SCORE_LABELS = {
+      charm: { name: '魅力指数', icon: 'fas fa-sparkles', color: 'bg-pink-500' },
+      courage: { name: '勇气指数', icon: 'fas fa-fire', color: 'bg-orange-500' },
+      romance: { name: '浪漫指数', icon: 'fas fa-heart', color: 'bg-red-500' },
+      luck: { name: '幸运指数', icon: 'fas fa-clover', color: 'bg-green-500' }
+    };
+
+    // ==================== 逻辑 ====================
+    let drawnCard = null;
+    let isReversed = false;
+
+    // 生成星星背景
+    function generateStars() {
+      const container = document.getElementById('stars');
+      for (let i = 0; i < 80; i++) {
+        const star = document.createElement('div');
+        star.className = 'star';
+        star.style.left = Math.random() * 100 + '%';
+        star.style.top = Math.random() * 100 + '%';
+        star.style.setProperty('--duration', (2 + Math.random() * 3) + 's');
+        star.style.animationDelay = Math.random() * 3 + 's';
+        star.style.width = (1 + Math.random() * 2) + 'px';
+        star.style.height = star.style.width;
+        container.appendChild(star);
+      }
+    }
+
+    // 开始占卜
+    function startReading() {
+      document.getElementById('startPage').classList.add('hidden');
+      document.getElementById('drawPage').classList.remove('hidden');
+      generateCardSpread();
+    }
+
+    // 生成可选择的牌面
+    function generateCardSpread() {
+      const container = document.getElementById('cardSpread');
+      container.innerHTML = '';
+      
+      for (let i = 0; i < 6; i++) {
+        const card = document.createElement('div');
+        card.className = 'card-pattern card-border rounded-xl w-full aspect-[2/3] cursor-pointer hover:scale-105 glow-purple transition-all duration-300 flex items-center justify-center';
+        card.innerHTML = `
+          <div class="text-center">
+            <i class="fas fa-star-of-david text-amber-300/30 text-xl mb-1"></i>
+            <p class="cinzel text-amber-300/40 text-[8px]">TAROT</p>
+          </div>
+        `;
+        card.onclick = () => selectCard(i);
+        card.style.animationDelay = (i * 0.1) + 's';
+        card.classList.add('fade-in');
+        container.appendChild(card);
+      }
+    }
+
+    // 选择一张牌
+    function selectCard(index) {
+      // 随机抽一张塔罗牌
+      drawnCard = MAJOR_ARCANA[Math.floor(Math.random() * MAJOR_ARCANA.length)];
+      // 40%概率逆位
+      isReversed = Math.random() < 0.4;
+
+      // 切换到结果页
+      document.getElementById('drawPage').classList.add('hidden');
+      document.getElementById('resultPage').classList.remove('hidden');
+      
+      // 滚动到顶部
+      window.scrollTo(0, 0);
+
+      // 填充卡牌背面内容（韦特塔罗牌面）
+      renderCardFace();
+
+      // 翻牌动画
+      setTimeout(() => {
+        document.getElementById('cardInner').classList.add('flipped');
+      }, 500);
+
+      // 显示运势信息
+      setTimeout(() => {
+        renderFortuneInfo();
+        document.getElementById('fortuneInfo').style.opacity = '1';
+      }, 1800);
+    }
+
+    // 渲染卡牌面（韦特塔罗图片）
+    function renderCardFace() {
+      const face = document.getElementById('cardFace');
+      const imageUrl = getTarotImageUrl(drawnCard.id);
+
+      face.innerHTML = `
+        <div class="w-full h-full flex flex-col items-center justify-center bg-[#1a0533] ${isReversed ? '' : ''}" style="padding: 8px;">
+          <!-- 韦特塔罗牌面图片 -->
+          <div class="w-full flex-1 flex items-center justify-center overflow-hidden ${isReversed ? 'transform rotate-180' : ''}">
+            <img src="${imageUrl}" 
+                 alt="${drawnCard.nameEn}" 
+                 class="tarot-image"
+                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+            />
+            <div class="w-full h-full items-center justify-center" style="display:none;">
+              <div class="text-center">
+                <div class="text-5xl mb-3">${drawnCard.symbol}</div>
+                <h3 class="cinzel text-base font-bold text-amber-300">${drawnCard.name}</h3>
+                <p class="text-rose-200/50 text-xs mt-1">${drawnCard.nameEn}</p>
+              </div>
+            </div>
+          </div>
+          <!-- 正逆位标记 -->
+          <div class="mt-1 px-3 py-0.5 rounded-full ${isReversed ? 'bg-red-900/50 border border-red-500/40' : 'bg-emerald-900/50 border border-emerald-500/40'}">
+            <span class="text-[10px] ${isReversed ? 'text-red-300' : 'text-emerald-300'}">${isReversed ? '逆位' : '正位'}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    // 渲染运势信息
+    function renderFortuneInfo() {
+      const reading = isReversed ? drawnCard.reversed : drawnCard.upright;
+
+      // 卡牌名
+      document.getElementById('cardName').textContent = drawnCard.name;
+      document.getElementById('cardNameEn').textContent = drawnCard.nameEn;
+
+      // 正逆位标签
+      const posEl = document.getElementById('cardPosition');
+      if (isReversed) {
+        posEl.textContent = '逆位 Reversed';
+        posEl.className = 'inline-block px-4 py-1 rounded-full text-sm font-bold bg-red-900/40 text-red-300 border border-red-500/30';
+      } else {
+        posEl.textContent = '正位 Upright';
+        posEl.className = 'inline-block px-4 py-1 rounded-full text-sm font-bold bg-emerald-900/40 text-emerald-300 border border-emerald-500/30';
+      }
+
+      // 恋爱运势
+      document.getElementById('loveFortune').textContent = reading.love;
+
+      // 运势指数条
+      const barsContainer = document.getElementById('fortuneBars');
+      barsContainer.innerHTML = '';
+      Object.entries(reading.scores).forEach(([key, value]) => {
+        const label = SCORE_LABELS[key];
+        barsContainer.innerHTML += `
+          <div>
+            <div class="flex justify-between text-sm mb-1">
+              <span class="text-gray-200"><i class="${label.icon} mr-1"></i>${label.name}</span>
+              <span class="text-amber-200">${value}%</span>
+            </div>
+            <div class="fortune-bar">
+              <div class="fortune-fill ${label.color}" style="width: 0%"></div>
+            </div>
+          </div>
+        `;
+      });
+      // 延迟填充动画
+      setTimeout(() => {
+        const fills = barsContainer.querySelectorAll('.fortune-fill');
+        const values = Object.values(reading.scores);
+        fills.forEach((fill, i) => {
+          fill.style.width = values[i] + '%';
+        });
+      }, 100);
+
+      // 今日建议
+      document.getElementById('todayAdvice').textContent = reading.advice;
+
+      // 幸运元素
+      const luckyContainer = document.getElementById('luckyItems');
+      luckyContainer.innerHTML = `
+        <div class="text-center px-3 py-2 bg-white/5 rounded-xl border border-amber-500/20 backdrop-blur-sm">
+          <p class="text-amber-300/60 text-xs mb-1">幸运色</p>
+          <p class="text-amber-300 text-sm">${drawnCard.lucky.color}</p>
+        </div>
+        <div class="text-center px-3 py-2 bg-white/5 rounded-xl border border-amber-500/20 backdrop-blur-sm">
+          <p class="text-amber-300/60 text-xs mb-1">幸运数</p>
+          <p class="text-amber-300 text-sm">${drawnCard.lucky.number}</p>
+        </div>
+        <div class="text-center px-3 py-2 bg-white/5 rounded-xl border border-amber-500/20 backdrop-blur-sm">
+          <p class="text-amber-300/60 text-xs mb-1">幸运物</p>
+          <p class="text-amber-300 text-sm">${drawnCard.lucky.item}</p>
+        </div>
+      `;
+
+      // 提交抽牌记录到后台
+      submitDrawToBackend(drawnCard.id, drawnCard.name, isReversed);
+      
+      // 获取今日统计
+      loadTodayStats(drawnCard.id, drawnCard.name, isReversed);
+    }
+
+    // 提交抽牌记录到后台
+    async function submitDrawToBackend(cardId, cardName, reversed) {
+      try {
+        await fetch('/.netlify/functions/save-draw', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cardId, cardName, isReversed: reversed })
+        });
+      } catch (e) {
+        console.log('提交失败:', e.message);
+      }
+    }
+
+    // 获取今日统计
+    async function loadTodayStats(cardId, cardName, reversed) {
+      const section = document.getElementById('todayStatsSection');
+      const text = document.getElementById('todayStatsText');
+      let todayTotal = 0;
+      let sameCardCount = 0;
+      let sameCardReversedCount = 0;
+
+      try {
+        const response = await fetch(`/.netlify/functions/get-draw-stats?cardId=${cardId}`);
+        if (response.ok) {
+          const data = await response.json();
+          todayTotal = data.todayTotal || 0;
+          sameCardCount = data.sameCardCount || 0;
+          sameCardReversedCount = data.sameCardReversedCount || 0;
+        }
+      } catch (e) {
+        console.log('获取统计失败:', e.message);
+      }
+
+      // 无论有没有数据都显示
+      let msg = `✨ 今日已有 <span class="text-amber-300 font-bold">${todayTotal}</span> 人抽取塔罗牌`;
+      if (sameCardCount > 0) {
+        msg += `，其中 <span class="text-amber-300 font-bold">${sameCardCount}</span> 人和你一样抽到了<span class="text-pink-300 font-bold">${cardName}</span>`;
+        if (sameCardReversedCount > 0) {
+          msg += `（含 <span class="text-amber-300 font-bold">${sameCardReversedCount}</span> 人也是${reversed ? '逆位' : '正位'}）`;
+        }
+      }
+      msg += ' ✨';
+
+      text.innerHTML = msg;
+      section.style.display = 'block';
+    }
+
+    // 分享功能
+    function shareFortune() {
+      const reading = isReversed ? drawnCard.reversed : drawnCard.upright;
+      const position = isReversed ? '逆位' : '正位';
+      const text = `🔮 Ryan's Love Tarot\n━━━━━━━━━━━━━\n今日牌面：${drawnCard.name}（${position}）\n\n💕 恋爱运势：\n${reading.love}\n\n🍀 幸运色：${drawnCard.lucky.color} | 幸运数：${drawnCard.lucky.number}\n━━━━━━━━━━━━━\n来测测你的恋爱塔罗！`;
+      
+      if (navigator.share) {
+        navigator.share({ title: "Ryan's Love Tarot", text: text });
+      } else {
+        navigator.clipboard.writeText(text).then(() => {
+          alert('已复制到剪贴板，快发给Ryan吧！');
+        });
+      }
+    }
+
+    // 重新占卜
+    function restartReading() {
+      document.getElementById('resultPage').classList.add('hidden');
+      document.getElementById('startPage').classList.remove('hidden');
+      document.getElementById('cardInner').classList.remove('flipped');
+      document.getElementById('fortuneInfo').style.opacity = '0';
+      document.getElementById('todayStatsSection').style.display = 'none';
+      drawnCard = null;
+      isReversed = false;
+      window.scrollTo(0, 0);
+    }
+
+    // 初始化
+    generateStars();
+  </script>
+</body>
+</html>

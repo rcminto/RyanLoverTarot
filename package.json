@@ -1,0 +1,8 @@
+{
+  "name": "ryan-love-tarot",
+  "version": "1.0.0",
+  "description": "Ryan's Love Tarot - 恋爱塔罗占卜",
+  "dependencies": {
+    "node-fetch": "^2.6.7"
+  }
+}
