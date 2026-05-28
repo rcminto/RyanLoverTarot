@@ -24,14 +24,15 @@ exports.handler = async (event, context) => {
       return { statusCode: 200, headers, body: JSON.stringify({ todayTotal: 0, sameCardCount: 0, sameCardReversedCount: 0 }) };
     }
 
-    // 获取今天的日期 (UTC)
-    const today = new Date().toISOString().split('T')[0];
+    // 用北京时间日期
+    const now = new Date();
+    const bjOffset = 8 * 60 * 60 * 1000;
+    const bjDate = new Date(now.getTime() + bjOffset);
+    const today = bjDate.toISOString().split('T')[0];
 
-    // 从URL参数获取cardId
     const params = event.queryStringParameters || {};
     const cardId = params.cardId;
 
-    // 获取今天所有抽牌记录
     const response = await fetch(
       `${SUPABASE_URL}/rest/v1/tarot_draws?select=card_id,is_reversed&draw_date=eq.${today}`,
       {
@@ -47,13 +48,10 @@ exports.handler = async (event, context) => {
     }
 
     const data = await response.json();
-
-    // 统计今日总人数
     const todayTotal = data.length;
-
-    // 统计抽到同一张牌的人数
     let sameCardCount = 0;
     let sameCardReversedCount = 0;
+
     if (cardId !== undefined) {
       data.forEach(item => {
         if (String(item.card_id) === String(cardId)) {

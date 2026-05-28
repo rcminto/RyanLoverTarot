@@ -17,21 +17,31 @@ exports.handler = async (event, context) => {
   }
 
   try {
-    const { cardId, cardName, isReversed } = JSON.parse(event.body);
-
-    if (!cardId && cardId !== 0) {
-      return { statusCode: 400, headers, body: JSON.stringify({ error: 'Missing cardId' }) };
-    }
+    const body = JSON.parse(event.body);
+    const { cardId, cardName, isReversed } = body;
 
     const SUPABASE_URL = process.env.SUPABASE_URL;
     const SUPABASE_KEY = process.env.SUPABASE_KEY;
 
     if (!SUPABASE_URL || !SUPABASE_KEY) {
-      return { statusCode: 200, headers, body: JSON.stringify({ success: true, message: 'Skipped (not configured)' }) };
+      console.error('Missing env vars: SUPABASE_URL=', !!SUPABASE_URL, 'SUPABASE_KEY=', !!SUPABASE_KEY);
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Supabase not configured' }) };
     }
 
-    // 获取今天的日期 (UTC)
-    const today = new Date().toISOString().split('T')[0];
+    // 用北京时间日期
+    const now = new Date();
+    const bjOffset = 8 * 60 * 60 * 1000;
+    const bjDate = new Date(now.getTime() + bjOffset);
+    const today = bjDate.toISOString().split('T')[0];
+
+    const payload = {
+      card_id: Number(cardId),
+      card_name: cardName || '',
+      is_reversed: !!isReversed,
+      draw_date: today
+    };
+
+    console.log('Saving draw:', JSON.stringify(payload));
 
     const response = await fetch(`${SUPABASE_URL}/rest/v1/tarot_draws`, {
       method: 'POST',
@@ -39,25 +49,22 @@ exports.handler = async (event, context) => {
         'Content-Type': 'application/json',
         'apikey': SUPABASE_KEY,
         'Authorization': `Bearer ${SUPABASE_KEY}`,
-        'Prefer': 'return=minimal'
+        'Prefer': 'return=representation'
       },
-      body: JSON.stringify({
-        card_id: cardId,
-        card_name: cardName || '',
-        is_reversed: isReversed || false,
-        draw_date: today
-      })
+      body: JSON.stringify(payload)
     });
 
+    const responseText = await response.text();
+    console.log('Supabase response status:', response.status, 'body:', responseText);
+
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Supabase error:', errorText);
-      return { statusCode: 200, headers, body: JSON.stringify({ success: true, message: 'Save failed but OK' }) };
+      console.error('Supabase insert failed:', response.status, responseText);
+      return { statusCode: 500, headers, body: JSON.stringify({ error: 'Supabase insert failed', detail: responseText }) };
     }
 
-    return { statusCode: 200, headers, body: JSON.stringify({ success: true }) };
+    return { statusCode: 200, headers, body: JSON.stringify({ success: true, data: responseText }) };
   } catch (error) {
-    console.error('Error:', error);
-    return { statusCode: 200, headers, body: JSON.stringify({ success: true, message: error.message }) };
+    console.error('Function error:', error);
+    return { statusCode: 500, headers, body: JSON.stringify({ error: error.message }) };
   }
 };

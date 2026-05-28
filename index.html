@@ -824,13 +824,19 @@
     // 提交抽牌记录到后台
     async function submitDrawToBackend(cardId, cardName, reversed) {
       try {
-        await fetch('/.netlify/functions/save-draw', {
+        const response = await fetch('/.netlify/functions/save-draw', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ cardId, cardName, isReversed: reversed })
         });
+        const data = await response.json();
+        if (!response.ok) {
+          console.error('提交抽牌失败:', response.status, data);
+        } else {
+          console.log('提交抽牌成功:', data);
+        }
       } catch (e) {
-        console.log('提交失败:', e.message);
+        console.error('提交抽牌网络错误:', e.message);
       }
     }
 
